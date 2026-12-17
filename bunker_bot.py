@@ -363,4 +363,30 @@ def handle_bunker_vote(call):
     game["votes"][voter_id] = voted_id
     bot.answer_callback_query(call.id, "Голос принят!")
     if len(game["votes"]) == len(game["players"]):
-        finish_bunker
+    _vote(chat_id)
+
+def finish_bunker_vote(chat_id):
+    game = games[chat_id]
+    game["state"] = "finished"
+    vote_counts = dict()
+    for target in game["votes"].values():
+        vote_counts[target] = vote_counts.get(target, 0) + 1
+    max_votes = 0
+    accused_id = None
+    for target, count in vote_counts.items():
+        if count > max_votes:
+            max_votes = count
+            accused_id = target
+    accused_name = next((p["name"] for p in game["players"] if p["id"] == accused_id), "Неизвестно")
+    stats = load_stats()
+    for p in game["players"]:
+        if p["id"] != accused_id:
+            uid = str(p["id"])
+            if uid in stats:
+                stats[uid]["wins"] += 1
+    save_stats(stats)
+    bot.send_message(chat_id, "🗳 Итоги: изгнан(а) " + accused_name + ".\n🏆 Игра окончена!\n🔄 /game")
+    del games[chat_id]
+
+print("Бот «Бункер» запущен! Ждём /game...")
+bot.infinity_polling()
