@@ -206,8 +206,8 @@ def start_bunker_btn(call):
     need = games.get(chat_id, {}).get("players_needed", 3)
     games[chat_id] = {"players": list(), "state": "waiting", "catastrophe": catastrophe[0], "catastrophe_desc": catastrophe[1], "bunker": bunker, "votes": dict(), "revealed": dict(), "survivors": surv, "players_needed": need}
     markup = types.InlineKeyboardMarkup(row_width=2)
-  markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"))
-markup.add(types.InlineKeyboardButton("🚀 Начать игру", callback_data="bunker_force_start"), types.InlineKeyboardButton("❌ Отмена", callback_data="bunker_cancel"))
+    markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"))
+    markup.add(types.InlineKeyboardButton("🚀 Начать игру", callback_data="bunker_force_start"), types.InlineKeyboardButton("❌ Отмена", callback_data="bunker_cancel"))
     bot.send_message(chat_id, "☢️ Бункер\n\n🌍 " + catastrophe[0] + "\n" + catastrophe[1] + "\n\n🏠 " + bunker['name'] + "\n🚪 " + bunker['rooms'] + "\n💧 " + bunker['water'] + "\n🍖 " + bunker['food'] + "\n\n👥 Выживших: " + str(surv) + "\nИгроков нужно: " + str(need), reply_markup=markup)
 
 @bot.callback_query_handler(func=lambda call: call.data == "bunker_cancel")
@@ -241,10 +241,12 @@ def join_bunker(call):
         players_text += str(i+1) + ". " + p["name"] + "\n"
     new_text = "☢️ Бункер\n\n🌍 " + game['catastrophe'] + "\n🏠 " + game['bunker']['name'] + "\n\n👥 В игре (" + str(len(game["players"])) + "/" + str(need) + "):\n" + players_text
     markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"), types.InlineKeyboardButton("❌ Отменить", callback_data="bunker_cancel"))
+    markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"))
+    markup.add(types.InlineKeyboardButton("🚀 Начать игру", callback_data="bunker_force_start"), types.InlineKeyboardButton("❌ Отмена", callback_data="bunker_cancel"))
     try: bot.edit_message_text(chat_id=chat_id, message_id=call.message.message_id, text=new_text, reply_markup=markup)
     except: pass
-    @bot.callback_query_handler(func=lambda call: call.data == "bunker_force_start")
+
+@bot.callback_query_handler(func=lambda call: call.data == "bunker_force_start")
 def force_start_bunker(call):
     if not is_bot_active(call.message.chat.id): return
     chat_id = call.message.chat.id
@@ -259,7 +261,6 @@ def force_start_bunker(call):
     bot.answer_callback_query(call.id, "Старт!")
     bot.edit_message_reply_markup(chat_id, message_id=call.message.message_id, reply_markup=None)
     start_bunker_game(chat_id)
-        
 
 def start_bunker_game(chat_id):
     if not is_bot_active(chat_id): return
@@ -364,53 +365,3 @@ def bunker_start_vote(call):
 
 def start_bunker_vote(chat_id):
     if chat_id not in games: return
-    game = games[chat_id]
-    if game["state"] != "discussion": return
-    game["state"] = "voting"
-    game["votes"] = dict()
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    for p in game["players"]:
-        markup.add(types.InlineKeyboardButton(p["name"], callback_data="bunker_vote_" + str(p["id"])))
-    bot.send_message(chat_id, "🗳 Голосование: Кого выгнать?", reply_markup=markup)
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith("bunker_vote_"))
-def handle_bunker_vote(call):
-    if not is_bot_active(call.message.chat.id): return
-    chat_id = call.message.chat.id
-    if chat_id not in games: return
-    game = games[chat_id]
-    if game["state"] != "voting": return
-    voter_id = call.from_user.id
-    voted_id = int(call.data.split("_")[-1])
-    if voter_id in game["votes"]:
-        bot.answer_callback_query(call.id, "Уже голосовал!"); return
-    game["votes"][voter_id] = voted_id
-    bot.answer_callback_query(call.id, "Голос принят!")
-    if len(game["votes"]) == len(game["players"]):
-        finish_bunker_vote(chat_id)
-
-def finish_bunker_vote(chat_id):
-    game = games[chat_id]
-    game["state"] = "finished"
-    vote_counts = dict()
-    for target in game["votes"].values():
-        vote_counts[target] = vote_counts.get(target, 0) + 1
-    max_votes = 0
-    accused_id = None
-    for target, count in vote_counts.items():
-        if count > max_votes:
-            max_votes = count
-            accused_id = target
-    accused_name = next((p["name"] for p in game["players"] if p["id"] == accused_id), "Неизвестно")
-    stats = load_stats()
-    for p in game["players"]:
-        if p["id"] != accused_id:
-            uid = str(p["id"])
-            if uid in stats:
-                stats[uid]["wins"] += 1
-    save_stats(stats)
-    bot.send_message(chat_id, "🗳 Итоги: изгнан(а) " + accused_name + ".\n🏆 Игра окончена!\n🔄 /game")
-    del games[chat_id]
-
-print("Бот «Бункер» запущен! Ждём /game...")
-bot.infinity_polling()
