@@ -206,7 +206,8 @@ def start_bunker_btn(call):
     need = games.get(chat_id, {}).get("players_needed", 3)
     games[chat_id] = {"players": list(), "state": "waiting", "catastrophe": catastrophe[0], "catastrophe_desc": catastrophe[1], "bunker": bunker, "votes": dict(), "revealed": dict(), "survivors": surv, "players_needed": need}
     markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"), types.InlineKeyboardButton("❌ Отменить", callback_data="bunker_cancel"))
+  markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"))
+markup.add(types.InlineKeyboardButton("🚀 Начать игру", callback_data="bunker_force_start"), types.InlineKeyboardButton("❌ Отмена", callback_data="bunker_cancel"))
     bot.send_message(chat_id, "☢️ Бункер\n\n🌍 " + catastrophe[0] + "\n" + catastrophe[1] + "\n\n🏠 " + bunker['name'] + "\n🚪 " + bunker['rooms'] + "\n💧 " + bunker['water'] + "\n🍖 " + bunker['food'] + "\n\n👥 Выживших: " + str(surv) + "\nИгроков нужно: " + str(need), reply_markup=markup)
 
 @bot.callback_query_handler(func=lambda call: call.data == "bunker_cancel")
@@ -243,9 +244,22 @@ def join_bunker(call):
     markup.add(types.InlineKeyboardButton("✅ Присоединиться", callback_data="bunker_join"), types.InlineKeyboardButton("❌ Отменить", callback_data="bunker_cancel"))
     try: bot.edit_message_text(chat_id=chat_id, message_id=call.message.message_id, text=new_text, reply_markup=markup)
     except: pass
-    if len(game["players"]) == need:
-        bot.edit_message_reply_markup(chat_id, call.message.message_id, reply_markup=None)
-        start_bunker_game(chat_id)
+    @bot.callback_query_handler(func=lambda call: call.data == "bunker_force_start")
+def force_start_bunker(call):
+    if not is_bot_active(call.message.chat.id): return
+    chat_id = call.message.chat.id
+    if chat_id not in games: return
+    game = games[chat_id]
+    if game["state"] != "waiting":
+        bot.answer_callback_query(call.id, "Игра уже началась!", show_alert=True)
+        return
+    if len(game["players"]) < 2:
+        bot.answer_callback_query(call.id, "Нужно хотя бы 2 игрока!", show_alert=True)
+        return
+    bot.answer_callback_query(call.id, "Старт!")
+    bot.edit_message_reply_markup(chat_id, message_id=call.message.message_id, reply_markup=None)
+    start_bunker_game(chat_id)
+        
 
 def start_bunker_game(chat_id):
     if not is_bot_active(chat_id): return
