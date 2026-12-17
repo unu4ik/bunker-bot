@@ -373,7 +373,7 @@ def handle_bunker_vote(call):
     game["votes"][voter_id] = voted_id
     bot.answer_callback_query(call.id, "Голос принят!")
     if len(game["votes"]) == len(game["players"]):
-    _vote(chat_id)
+    finish_bunker_vote(chat_id)
 
 def finish_bunker_vote(chat_id):
     game = games[chat_id]
